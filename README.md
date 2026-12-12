@@ -2,120 +2,78 @@
 
 **English** · [Bahasa Indonesia](README.id.md)
 
-A Markdown vault (works with Obsidian) for tasks, notes, research, writing and money, with a small web dashboard, system tray icon and CLI in a single Rust binary.
+**Notes, tasks and money in plain files on your own computer, run by one small program.** No account, no cloud, no Node.js, no Docker.
 
-- Your data is plain `.md` files on your own computer. The server listens on `127.0.0.1` only.
-- Tasks, Inbox capture and processing, daily note, search, money, light and dark themes, English and Indonesian.
-- A CLI and instruction files (`AI_INSTRUCTIONS.md`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`) for AI agents.
-- Atomic writes; every previous version is kept in a SQLite (WAL) history you can restore from.
-- Money: accounts and balances, transfers, income sources, category budgets, savings goals, recurring bills, 6-month trend, monthly reports.
-- Edit tasks, transactions, notes and settings in the dashboard.
+[![build](https://github.com/abdullpg/sb-dashboard/actions/workflows/build.yml/badge.svg)](https://github.com/abdullpg/sb-dashboard/actions/workflows/build.yml) [![release](https://img.shields.io/github/v/release/abdullpg/sb-dashboard)](https://github.com/abdullpg/sb-dashboard/releases) [![license](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
-**[Complete guide](template/en/80_System/Docs/GUIDE.md)**
+![The dashboard with sample data: priorities, inbox, tasks and this month's money](docs/dashboard.png)
 
-## Install
+## What you get
+- **A ready vault** that opens in Obsidian: folders, templates and a guide.
+- **A dashboard** in your browser, plus a tray icon and command line: priorities, Inbox, tasks, projects, search, editor.
+- **Money tracking** for personal and business books: accounts, budgets, savings goals, bills, monthly reports.
+- **Safety nets:** version history, encrypted backup, and a private folder you can lock.
+- **AI agents, optional:** instructions and skills for Claude Code, OpenCode, Codex and Gemini CLI.
+- English and Indonesian, light and dark.
 
-Download a build from [Releases](https://github.com/abdullpg/sb-dashboard/releases), or build from source.
-**From a release:** download the file for your system from the Releases page, unpack it and run:
+## Quick start
+Download your system from [Releases](https://github.com/abdullpg/sb-dashboard/releases), unpack it, then:
+
+**Linux and macOS**
 ```sh
-./sb-dashboard init ~/SecondBrain            # add --lang id and/or --autostart
+./sb-dashboard init ~/SecondBrain
 ~/SecondBrain/80_System/Scripts/sb-dashboard tray
 ```
-**From source** (needs [Rust](https://rustup.rs) 1.89+):
-```sh
-./setup.sh ~/SecondBrain        # Linux, macOS
-.\setup.ps1 ~\SecondBrain       # Windows PowerShell
-```
-Then open the link it prints (`sb-dashboard link` shows it again). Open it once per browser.
-
-Run `init` with no options in a terminal and it asks you:
-
-| Question | Flag | Default |
-|---|---|---|
-| Folder for your notes | first argument | `~/SecondBrain` |
-| Language | `--lang en\|id` | `en` |
-| AI agents: claude, opencode, codex, gemini | `--tools` | `all` |
-| Local git history (never auto-commits or pushes) | `--git` | no |
-| Start at login | `--autostart` | no |
-
-`init` never overwrites existing files.
-
-## Windows and macOS
-**Windows** (PowerShell, in the folder where you unzipped the release):
+**Windows** (PowerShell)
 ```powershell
-.\sb-dashboard.exe init $HOME\SecondBrain --autostart
+.\sb-dashboard.exe init $HOME\SecondBrain
 & "$HOME\SecondBrain\80_System\Scripts\sb-dashboard.exe" tray
 ```
-SmartScreen warns about unsigned programs: *More info* → *Run anyway*.
+Open the link it prints (`sb-dashboard link` shows it again).
 
-**macOS**: use a release, or build with `xcode-select --install`, [Rust](https://rustup.rs) and `./setup.sh ~/SecondBrain`. Then `~/SecondBrain/80_System/Scripts/sb-dashboard tray`.
+The programs are not code signed. Windows: *More info* → *Run anyway*. macOS: `xattr -d com.apple.quarantine sb-dashboard`. The tray on Linux needs StatusNotifierItem (KDE, or GNOME with AppIndicator).
 
-## Moving to another computer
-`sb-dashboard backup <folder> --encrypt` on the old one, `sb-dashboard restore-backup <file> <empty folder>` on the new one, then `init` on that folder to add the program for that system. To sync continuously, sync the Markdown files and leave out `*.db*`, `.key` and `80_System/Scripts`; each computer rebuilds `money.db` from the tables.
+**From source** (needs [Rust](https://rustup.rs) 1.89+): `./setup.sh ~/SecondBrain`, or `.\setup.ps1 $HOME\SecondBrain` on Windows.
 
-## Large vaults
-Search needs every word you type (any order) and scans in parallel; there is no index to maintain. Measured on Linux with 12 threads: about 30 to 60 ms over 20,000 notes (85 MB). Slower disks, fewer cores or antivirus scanning will be slower.
+`init` asks for the language (`--lang en|id`), AI agents (`--tools`), local git history (`--git`) and start at login (`--autostart`). It never overwrites existing files.
 
-## Updating
-Get the new version and run `init` again. New files are added; files that changed in the new version appear under **Template updates** in the dashboard (or `sb-dashboard update`), where you compare and approve them one at a time. Settings, tasks and your context file are never offered for replacement.
+**Everything else is in the [complete guide](template/en/80_System/Docs/GUIDE.md):** daily use, money setup, settings, commands, updates, troubleshooting.
 
-## AI agents
-| Agent | Gets |
+## Your data
+| Data | Stored as |
 |---|---|
-| Claude Code | `CLAUDE.md`, `.claude/skills`, `.claude/agents` |
-| OpenCode | `AGENTS.md`, `.claude/skills`, `.opencode/agents` |
-| Codex | `AGENTS.md`, `.agents/skills` |
-| Gemini CLI | `GEMINI.md` |
+| Notes, tasks | Markdown |
+| Money | SQLite, kept in step with monthly Markdown tables you can edit |
+| Old versions | SQLite history |
 
-**Skills:** `second-brain` plus `-planning`, `-research`, `-review`, `-writing`, `-finance`, `-learning`, `-business`, and `anti-slop`.
-**Specialist agents:** librarian, researcher, editor, planner, finance, strategist, tutor, critic.
-
-| | Web and CLI | Tray |
-|---|---|---|
-| Linux | yes | needs StatusNotifierItem (KDE, or GNOME with AppIndicator) |
-| Windows | yes | yes |
-| macOS | yes | yes |
-
-Release binaries are not code signed, so Windows and macOS will warn on first run. On macOS: `xattr -d com.apple.quarantine sb-dashboard`.
-
-Settings (language, port, folders, currency, budget) live in `80_System/dashboard.toml`.
-
-## Where data lives
-| Data | Source | Also |
-|---|---|---|
-| Notes, tasks | Markdown | |
-| Money | `60_Money/money.db` (SQLite) | monthly Markdown tables, kept in step both ways |
-| Old versions | `80_System/history.db` (SQLite) | |
-
-Edit a money table in Obsidian and the next read imports it. `money.db` can be deleted and is rebuilt from the tables. `history.db` cannot be rebuilt, so back it up with the folder. Both databases are ignored by git. Do not keep them on a network drive, and do not let a sync tool copy them while the program is running.
-
-## Private folder
-Put what AI must not touch in `99_Private/`. The dashboard and CLI never scan, search, show or edit it, and git ignores it. Claude Code and OpenCode are configured to ask you first; Gemini CLI is told to ignore it; Codex only gets the written rule. These are guard rails, not encryption: a program or shell command running as you can still read the files. Keep real secrets (passwords, keys) in a password manager.
-
-## Backup and safe
 ```sh
 sb-dashboard backup /path/outside/vault --encrypt    # consistent snapshot, databases included
-sb-dashboard restore-backup <file> <empty folder>
-sb-dashboard lock      # encrypt 99_Private into 99_Private.age
+sb-dashboard restore-backup <file> <empty folder>    # also how you move to another computer
+sb-dashboard lock                                    # encrypt the private folder
 sb-dashboard unlock
 ```
-Encryption uses the [age](https://age-encryption.org) format with a passphrase typed in the terminal only. **A forgotten passphrase cannot be recovered.** While locked, private notes are not visible in Obsidian or to any program; while unlocked they are ordinary files again. Originals are removed only after the encrypted copy has been decrypted and compared; deleted data may still be recoverable from the disk, so use full-disk encryption too. Without `--encrypt`, unlocked private files are left out of the backup.
+Encryption uses the [age](https://age-encryption.org) format. **A forgotten passphrase cannot be recovered.**
 
-Everything else stays plain Markdown and opens in Obsidian as usual.
+## Privacy and security
+- The program makes no connection to the internet. The dashboard listens on `127.0.0.1` only and needs an access key.
+- `99_Private/` is never read by the program and is ignored by git. That is not encryption: other programs running as you can still open it until you `lock` it.
+- AI agents you choose to use send what they read to their own providers.
+- No outside security audit has been done. See [SECURITY.md](SECURITY.md).
 
-## Security
-The server only listens on `127.0.0.1` and needs an access key kept in `80_System/.key`, readable by you only, so other users of the computer cannot open your data. Programs running as you can. Do not expose it to a network.
+## Status
+Young project, one user so far. Windows and macOS builds pass the automated test but have had little hands-on use. There is no phone app and no sync. Bug reports are welcome in [Issues](https://github.com/abdullpg/sb-dashboard/issues).
 
-## Source layout
+Search was measured on Linux with 12 threads at about 30 to 60 ms over 20,000 notes.
+
+## Contributing
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md). Built with help from AI (Claude).
+
 ```
-src/       main.rs init.rs template.rs web.rs tray/ config.rs store.rs state.rs
-           tasks.rs inbox.rs ledger.rs money.rs history.rs edit.rs vault.rs daily.rs notes.rs text.rs tests.rs
-ui/        ui.html style.css icon.svg js/{i18n,util,money,render,editor,actions}.js
-template/  vault contents used by `init` (en, id, shared/{skills,agents})
+src/       Rust program        ui/    dashboard (plain HTML, CSS, JS)
+template/  vault contents      tests in src/tests.rs
 ```
-`cargo test && cargo build --release`. Every write goes through `Config::act` (`src/store.rs`). Pushing a `v*` tag builds release binaries.
 
 ## License
-[GNU AGPL-3.0-only](LICENSE). You may use, study, share and change it. If you distribute it, or let others use a modified version over a network, you must publish your source under the same license. It comes with no warranty. The license covers the program; the notes you write in your vault are yours.
+[GNU AGPL-3.0-only](LICENSE). Use, study, share and change it. If you distribute it, or let others use a modified version over a network, publish your source under the same license. No warranty. What you write in your vault is yours.
 
-Bundled fonts: [Literata](ui/fonts/OFL-Literata.txt) and [IBM Plex Sans](ui/fonts/OFL-IBMPlexSans.txt), SIL Open Font License 1.1.
+Fonts: [Literata](ui/fonts/OFL-Literata.txt) and [IBM Plex Sans](ui/fonts/OFL-IBMPlexSans.txt), SIL Open Font License 1.1.

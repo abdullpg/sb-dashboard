@@ -1,0 +1,76 @@
+# Config dashboard. Ubah lalu jalankan ulang: 80_System/Scripts/sb-dashboard
+# Semua path relatif terhadap root; path keluar root ditolak.
+lang = "id"                     # "en" atau "id"
+currency = "IDR"                # hanya tampilan; jumlah selalu bilangan bulat
+root = ".."                      # relatif terhadap folder file ini
+port = 8787
+tasks = "20_Work/Tasks/Tasks.md"
+inbox = "00_Inbox"
+backups = "80_System/Backups"
+money = "60_Money"
+books = ["Personal", "Business"]
+exclude = ["80_System"]          # tidak ikut dipindai
+
+daily = "10_Self/Journal/Daily"
+daily_template = "80_System/Templates/Daily.md"
+
+# Tujuan tombol di proses Inbox ("archive" juga dipakai setelah jadi tugas)
+[move_to]
+archive = "90_Archive/Inbox"
+knowledge = "30_Knowledge/Notes"
+research = "40_Research/Active"
+writing = "50_Writing/Ideas"
+
+# Anggaran pengeluaran per bulan (Rp). Isi untuk melihat sisa anggaran.
+[budget]
+# Personal = 3000000
+
+# Uang: buka komentar dan isi milik Anda. Nama harus sama dengan kolom Akun.
+# [[account]]
+# name = "bank"
+# book = "Personal"
+# opening = 0
+# [[goal]]
+# name = "Emergency fund"
+# target = 10000000
+# account = "bank"
+# [[recurring]]
+# name = "Internet"
+# amount = 300000
+# day = 5
+# category = "bills"
+# account = "bank"
+# [category_budget.Personal]
+# food = 1500000
+
+# Sumber yang tampil di dashboard. Tambah blok [[source]] untuk bagian baru.
+# title, folder wajib; type, hide_status, limit opsional.
+[[source]]
+title = "Proyek aktif"
+folder = "20_Work/Projects"
+type = "project"
+hide_status = ["completed", "archived"]
+
+[[source]]
+title = "Riset aktif"
+folder = "40_Research/Active"
+hide_status = ["completed", "archived", "done"]
+
+[[source]]
+title = "Tulisan berjalan"
+folder = "50_Writing/Drafts"
+hide_status = ["published", "archived"]
+
+[[source]]
+title = "Tujuan"
+folder = "10_Self/Goals"
+
+[[source]]
+title = "Aktivitas AI"
+folder = "70_AI/Logs"
+limit = 5
+
+[[source]]
+title = "Handoff AI"
+folder = "70_AI/Handoffs"
+limit = 5

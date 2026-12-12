@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Second Brain</title><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg"><meta name="theme-color" content="#17233b">
+<link rel="stylesheet" href="/style.css">
+<div class="wrap">
+<header><h1>Second Brain</h1><span class="head"><span class="soft" id="today"></span>
+<select id="lang" aria-label="Language"><option value="en">English</option><option value="id">Indonesia</option></select>
+<button type="button" id="settings" class="quiet" data-i18n="settings"></button><select id="theme" data-label="theme"><option value="" data-i18n="themeAuto"></option><option value="light" data-i18n="light"></option><option value="dark" data-i18n="dark"></option></select></span></header>
+<nav><button type="button" data-view="today" data-i18n="today"></button><button type="button" data-view="all" data-i18n="all"></button>
+<input type="search" id="q" data-label="search" data-ph="search"></nav>
+<p id="msg" role="alert"></p>
+<section id="updates" hidden><h2 id="updatestitle"></h2><p class="soft" data-i18n="updatesHelp"></p><ul id="updatelist"></ul></section>
+<section id="found" hidden><h2 data-i18n="results"></h2><ul id="results"></ul></section>
+<form class="capture" data-api="capture"><textarea name="text" rows="2" required data-label="captureLabel" data-ph="capturePh"></textarea><button data-i18n="saveInbox"></button></form>
+<div class="cols">
+<main id="left">
+<section><h2 data-i18n="priorities"></h2><ul id="priorities"></ul>
+<form class="row" id="daily" data-api="daily"><input name="p1" required data-label="p1" data-ph="p1"><input name="p2" data-label="p2" data-ph="p2"><input name="p3" data-label="p3" data-ph="p3"><button data-i18n="makeDaily"></button></form></section>
+<section><h2 id="inboxtitle">Inbox</h2><ul id="inbox"></ul></section>
+<section><h2 data-i18n="tasks"></h2>
+<form class="row" data-api="task"><input class="grow" name="text" required data-label="nextAction" data-ph="nextAction"><input name="project" data-label="project" data-ph="project"><input type="date" name="due" data-label="due"><button data-i18n="addTask"></button></form>
+<ul id="tasks"></ul></section>
+</main>
+<aside>
+<section class="all"><h2 data-i18n="money"></h2><ul id="money"></ul>
+<details><summary data-i18n="addTx"></summary><form data-api="money" id="txform"><input type="hidden" name="id">
+<select name="book" data-label="book"></select><select name="type" data-label="type"><option value="expense" data-i18n="expense"></option><option value="income" data-i18n="income"></option><option value="transfer" data-i18n="transfer"></option></select>
+<input type="date" name="date" required data-label="date"><input type="number" name="amount" min="1" required data-label="amount" data-ph="amount">
+<input name="category" data-label="category" data-ph="category" list="categories"><input name="account" data-label="account" data-ph="account" list="accounts">
+<input name="note" data-label="description" data-ph="description"><button id="txsubmit" data-i18n="record"></button><button type="reset" id="txcancel" class="quiet" data-i18n="cancel" hidden></button>
+<datalist id="accounts"></datalist><datalist id="categories"></datalist></form></details></section>
+<section class="all"><h2 data-i18n="recent"></h2><ul id="recent"></ul></section>
+<section class="all"><details id="history"><summary data-i18n="history"></summary><ul id="historylist"></ul></details></section>
+</aside></div></div>
+<dialog id="editor"><h2 id="editorpath"></h2><textarea id="editortext" spellcheck="false" data-label="edit"></textarea><p id="editormsg" role="alert" class="warn"></p>
+<div class="row"><button type="button" id="editorsave" data-i18n="save"></button><button type="button" id="editorclose" class="quiet" data-i18n="close"></button></div></dialog>
+<script src="/app.js"></script>
+</html>

@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "ask": [
+      "Read(/99_Private/**)",
+      "Edit(/99_Private/**)",
+      "Bash(*99_Private*)"
+    ]
+  }
+}

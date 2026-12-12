@@ -1,0 +1,76 @@
+# Dashboard config. Restart sb-dashboard after editing.
+# Paths are relative to root; paths leaving it are rejected.
+lang = "en"                     # "en" or "id"
+currency = "IDR"                # display only; amounts are whole numbers
+root = ".."                      # relative to this file's folder
+port = 8787
+tasks = "20_Work/Tasks/Tasks.md"
+inbox = "00_Inbox"
+backups = "80_System/Backups"
+money = "60_Money"
+books = ["Personal", "Business"]
+exclude = ["80_System"]          # not scanned
+
+daily = "10_Self/Journal/Daily"
+daily_template = "80_System/Templates/Daily.md"
+
+# Inbox destinations ("archive" is also used after making a task)
+[move_to]
+archive = "90_Archive/Inbox"
+knowledge = "30_Knowledge/Notes"
+research = "40_Research/Active"
+writing = "50_Writing/Ideas"
+
+# Monthly spending budget. Set it to see what is left.
+[budget]
+# Personal = 3000000
+
+# Money: uncomment and fill in your own. Names must match the Account column.
+# [[account]]
+# name = "bank"
+# book = "Personal"
+# opening = 0
+# [[goal]]
+# name = "Emergency fund"
+# target = 10000000
+# account = "bank"
+# [[recurring]]
+# name = "Internet"
+# amount = 300000
+# day = 5
+# category = "bills"
+# account = "bank"
+# [category_budget.Personal]
+# food = 1500000
+
+# Dashboard sections. Add a [[source]] block for a new one.
+# title, folder required; type, hide_status, limit optional.
+[[source]]
+title = "Active projects"
+folder = "20_Work/Projects"
+type = "project"
+hide_status = ["completed", "archived"]
+
+[[source]]
+title = "Active research"
+folder = "40_Research/Active"
+hide_status = ["completed", "archived", "done"]
+
+[[source]]
+title = "Writing in progress"
+folder = "50_Writing/Drafts"
+hide_status = ["published", "archived"]
+
+[[source]]
+title = "Goals"
+folder = "10_Self/Goals"
+
+[[source]]
+title = "AI activity"
+folder = "70_AI/Logs"
+limit = 5
+
+[[source]]
+title = "AI handoffs"
+folder = "70_AI/Handoffs"
+limit = 5

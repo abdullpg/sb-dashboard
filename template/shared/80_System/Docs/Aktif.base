@@ -1,0 +1,13 @@
+filters:
+  and:
+    - '!file.inFolder("80_System")'
+    - 'type == "project" || type == "research" || type == "draft"'
+    - 'status != "completed" && status != "archived" && status != "published"'
+views:
+  - type: table
+    name: Aktif
+    order:
+      - file.name
+      - type
+      - status
+      - deadline

@@ -1,3 +1,5 @@
+use std::path::Path;
+use crate::config::load;
 use crate::config::Config;
 use crate::text::today;
 use serde_json::json;
@@ -195,6 +197,66 @@ fn writes_are_safe() {
     assert_eq!(fs::read_to_string(out.join("r2/99_Private/sub/a.md")).unwrap(), "isi-rahasia");
     assert!(crate::vault::restore_backup(&enc, &out.join("r2"), Some(pass)).is_err());
     fs::remove_dir_all(out).unwrap();
+    // keamanan: huruf besar/kecil, "./", izin file kunci, tiket sekali pakai, peniru port, git
+    assert!(c.is_private(Path::new("99_private/a.md")) && c.is_private(Path::new("./99_PRIVATE")));
+    assert!(!c.is_private(Path::new("99_Private.md")));
+    assert!(c.open_file(&json!({"path": "99_private/sub/a.md"})).is_err());
+    let dotted = root.join("80_System/dot.toml");
+    let base = "root='..'\nport=1\ntasks='T.md'\ninbox='in'\nbackups='bak'\nmoney='m'\nbooks=['Personal']\nexclude=[]\n";
+    fs::create_dir_all(root.join("80_System")).unwrap();
+    fs::write(&dotted, format!("private = [\"./99_Private\"]\n{base}")).unwrap();
+    let d = load(&dotted).unwrap();
+    assert_eq!(d.private, ["99_Private"]);
+    assert!(d.search("isi-rahasia").is_empty());
+    fs::write(&dotted, format!("private = [\".\"]\n{base}")).unwrap();
+    assert!(load(&dotted).is_err());
+    fs::write(&dotted, base).unwrap();
+    let mut s = load(&dotted).unwrap();
+    s.port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let server = crate::web::bind(&s).unwrap();
+    let serving = load(&dotted).map(|mut x| { x.port = s.port; x }).unwrap();
+    std::thread::spawn(move || crate::web::serve(&serving, server));
+    let url = crate::web::login_url(&s).unwrap().expect("server sendiri dikenali");
+    let key = crate::web::access_key(&s).unwrap();
+    assert!(url.contains("/?once=") && !url.contains(&key));
+    let get = |path: &str| {
+        use std::io::{Read, Write};
+        let mut t = std::net::TcpStream::connect(("127.0.0.1", s.port)).unwrap();
+        write!(t, "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n", s.port).unwrap();
+        let mut out = String::new();
+        t.read_to_string(&mut out).unwrap();
+        out
+    };
+    let path = &url[url.find("/?once=").unwrap()..];
+    assert!(get(path).contains(&format!("sbk{}={key}", s.port)));
+    assert!(!get(path).contains("Set-Cookie"), "tiket hanya sekali");
+    assert!(!get("/?once=").contains("Set-Cookie"));
+    assert!(!root.join("80_System/.ping").exists());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(root.join("80_System/.key")).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+    // peniru di port: menjawab apa saja, tetapi tidak bisa membaca nonce
+    let fake = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    s.port = fake.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        use std::io::{Read, Write};
+        if let Ok((mut t, _)) = fake.accept() {
+            let _ = t.read(&mut [0u8; 512]);
+            let _ = t.write_all(b"HTTP/1.1 200 OK\r\n\r\npalsu");
+        }
+    });
+    assert!(crate::web::login_url(&s).unwrap().is_none());
+    let repo = std::env::temp_dir().join(format!("sbd-git-{}", std::process::id()));
+    fs::create_dir_all(&repo).unwrap();
+    if std::process::Command::new("git").arg("-C").arg(&repo).args(["init", "-q"]).status().is_ok_and(|x| x.success()) {
+        assert!(crate::init::protect(&repo));
+        fs::write(repo.join(".gitignore"), "!99_Private/\n!99_Private/**\n").unwrap();
+        assert!(!crate::init::protect(&repo), "negasi di .gitignore harus terdeteksi");
+    }
+    fs::remove_dir_all(repo).unwrap();
     // file tak terbaca (bukan UTF-8) tidak boleh ditimpa
     fs::write(root.join("T.md"), [0xff, 0xfe]).unwrap();
     assert!(c.add_task(&json!({"text": "x"})).is_err());

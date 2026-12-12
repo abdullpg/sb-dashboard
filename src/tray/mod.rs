@@ -4,7 +4,7 @@
 #[cfg_attr(not(target_os = "linux"), path = "desktop.rs")]
 mod backend;
 
-use crate::{config::Config, web::{bind, serve}};
+use crate::{config::{load, Config}, web::{bind, login_url, serve}};
 use std::{path::Path, process::Command};
 
 #[derive(Clone, Copy)]
@@ -24,14 +24,23 @@ fn menu(lang: &str) -> [Option<(Action, &'static str)>; 6] {
 }
 
 #[derive(Clone)]
-struct App { url: String, root: std::path::PathBuf, lock: std::path::PathBuf }
+struct App { file: std::path::PathBuf, port: u16, root: std::path::PathBuf, lock: std::path::PathBuf }
 
 impl App {
+    fn open(&self, fragment: &str) {
+        let url = load(&self.file).and_then(|mut c| { c.port = self.port; login_url(&c) });
+        match url {
+            Ok(Some(url)) => open_app(&format!("{url}{fragment}")),
+            Ok(None) => eprintln!("port {} is not answered by this vault's dashboard; not opening it", self.port),
+            Err(m) => eprintln!("{m}"),
+        }
+    }
+
     fn run(&self, a: Action) {
         match a {
-            Action::Open => open_app(&self.url),
-            Action::Capture => open_app(&format!("{}#capture", self.url)),
-            Action::Today => open_app(&format!("{}#today", self.url)),
+            Action::Open => self.open(""),
+            Action::Capture => self.open("#capture"),
+            Action::Today => self.open("#today"),
             Action::Folder => open_folder(&self.root),
             Action::Quit => {
                 // tunggu tulisan yang sedang berjalan sebelum keluar
@@ -82,7 +91,8 @@ fn icon_rgba() -> Vec<u8> {
 
 pub(crate) fn run(c: &Config) {
     let app = App {
-        url: crate::web::link(c).unwrap_or_else(|m| crate::die(m)),
+        file: c.file.clone(),
+        port: c.port,
         root: c.root.clone(),
         lock: c.root.join(&c.backups).join(".lock"),
     };

@@ -133,6 +133,21 @@ pub(crate) fn check(path: &Path, text: &str) -> R<()> {
     result
 }
 
+/// apakah path relatif `rel` berada di dalam `folder`; tanpa peka huruf besar karena
+/// disk macOS dan Windows umumnya begitu, jadi "99_private" membuka "99_Private"
+fn under(rel: &Path, folder: &str) -> bool {
+    let fold = |p: &Path| p.components().filter(|x| matches!(x, Component::Normal(_)))
+        .map(|x| x.as_os_str().to_string_lossy().to_lowercase()).collect::<Vec<_>>();
+    let (rel, folder) = (fold(rel), fold(Path::new(folder)));
+    !folder.is_empty() && rel.starts_with(&folder)
+}
+
+impl Config {
+    pub(crate) fn is_private(&self, rel: &Path) -> bool {
+        self.private.iter().any(|p| under(rel, p))
+    }
+}
+
 pub(crate) fn load(path: &Path) -> R<Config> {
     let mut c: Config = toml::from_str(&fs::read_to_string(path).map_err(e)?).map_err(e)?;
     c.root = path.parent().unwrap_or(Path::new("")).join(&c.root).canonicalize().map_err(e)?;
@@ -143,16 +158,23 @@ pub(crate) fn load(path: &Path) -> R<Config> {
     let mut all = vec![&c.tasks, &c.inbox, &c.backups, &c.money, &c.daily, &c.daily_template, &c.history, &c.ledger];
     all.extend(c.move_to.values());
     all.extend(c.books.iter().chain(c.source.iter().map(|s| &s.folder)));
-    for p in &all {
-        if c.private.iter().any(|x| Path::new(p).starts_with(x)) {
-            return Err(format!("config path points into a private folder: {p}"));
-        }
-    }
-    for p in all.into_iter().chain(&c.private) {
+    for p in all.iter().copied().chain(&c.private) {
         if !Path::new(p).components().all(|x| matches!(x, Component::Normal(_) | Component::CurDir)) {
             return Err(format!("config path must stay inside root: {p}"));
         }
     }
+    // "./99_Private" sama dengan "99_Private": buang komponen "." sebelum dibandingkan
+    let normal = |list: &[String]| list.iter()
+        .map(|p| Path::new(p).components().filter(|x| matches!(x, Component::Normal(_))).collect::<PathBuf>().display().to_string())
+        .collect::<Vec<_>>();
+    let (private, exclude) = (normal(&c.private), normal(&c.exclude));
+    if private.iter().any(String::is_empty) {
+        return Err("private folder cannot be the vault itself".into());
+    }
+    if let Some(p) = all.iter().find(|p| private.iter().any(|x| under(Path::new(p), x))) {
+        return Err(format!("config path points into a private folder: {p}"));
+    }
+    (c.private, c.exclude) = (private, exclude);
     c.file = path.to_path_buf();
     Ok(c)
 }

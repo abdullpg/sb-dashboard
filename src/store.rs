@@ -4,6 +4,15 @@ use serde_json::Value;
 use std::{fs, io::Write, path::Path};
 
 /// hanya pemilik yang boleh membaca (Unix; di Windows mengikuti izin folder pengguna)
+/// file baru yang sejak dibuat hanya bisa dibaca pemilik; gagal bila sudah ada
+pub(crate) fn create_private(p: &Path) -> std::io::Result<fs::File> {
+    let mut o = fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    o.open(p)
+}
+
 pub(crate) fn owner_only(p: &Path, mode: u32) {
     #[cfg(unix)]
     {

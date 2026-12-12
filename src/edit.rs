@@ -9,14 +9,14 @@ impl Config {
         let p = Path::new(rel);
         let normal = p.components().all(|c| matches!(c, Component::Normal(x) if !x.to_string_lossy().starts_with('.')));
         let kind = p.extension().is_some_and(|x| x == "md") || rel == "80_System/dashboard.toml";
-        let private = self.private.iter().any(|x| p.starts_with(x));
+        let private = self.is_private(p);
         if rel.is_empty() || !normal || !kind || private { return Err("this file cannot be edited here".into()); }
         let full = self.root.join(p);
         // symlink tidak boleh membawa keluar dari vault
         let real = full.canonicalize().map_err(|_| "file not found")?;
         let root = self.root.canonicalize().map_err(e)?;
         // symlink menuju folder privat juga ditolak
-        if !real.starts_with(&root) || self.private.iter().any(|x| real.starts_with(root.join(x))) { return Err("this file cannot be edited here".into()); }
+        if !real.starts_with(&root) || real.strip_prefix(&root).is_ok_and(|r| self.is_private(r)) { return Err("this file cannot be edited here".into()); }
         Ok(full)
     }
 

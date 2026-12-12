@@ -9,7 +9,7 @@ impl Config {
             let (p, Ok(t)) = (entry.path(), entry.file_type()) else { continue };
             let rel = p.strip_prefix(&self.root).unwrap_or(&p);
             if entry.file_name().to_string_lossy().starts_with('.')
-                || self.exclude.iter().chain(&self.private).any(|x| rel.starts_with(x)) { continue; }
+                || self.exclude.iter().any(|x| rel.starts_with(x)) || self.is_private(rel) { continue; }
             if t.is_dir() { self.walk(&p, out) }
             else if t.is_file() && p.extension().is_some_and(|x| x == "md") {
                 let m = entry.metadata().and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);

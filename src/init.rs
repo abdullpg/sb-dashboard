@@ -19,13 +19,37 @@ fn default_dir() -> String {
     home.join("SecondBrain").display().to_string()
 }
 
+/// tulis pengecualian ke .git/info/exclude (.gitignore milik pemilik tidak disentuh), lalu buktikan berlaku
+pub(crate) fn protect(vault: &Path) -> bool {
+    let private = crate::config::load(&vault.join("80_System/dashboard.toml"))
+        .map_or_else(|_| crate::config::private(), |c| c.private);
+    let mut rules = vec!["80_System/.key".to_string(), "80_System/.once".into(), "80_System/.ping".into(),
+        "*.db".into(), "*.db-*".into(), ".snapshot-*".into()];
+    let mut probes = vec!["80_System/.key".to_string(), "80_System/history.db".into(), "60_Money/money.db".into()];
+    for p in &private {
+        rules.extend([format!("/{p}/"), format!("/{p}.age*")]);
+        probes.extend([format!("{p}/x.md"), format!("{p}.age")]);
+    }
+    let file = vault.join(".git/info/exclude");
+    let old = std::fs::read_to_string(&file).unwrap_or_default();
+    if std::fs::create_dir_all(vault.join(".git/info")).and_then(|_| std::fs::write(&file, format!("{old}\n{}\n", rules.join("\n")))).is_err() {
+        return false;
+    }
+    // aturan "!..." di .gitignore bisa mengalahkan exclude, jadi diuji satu per satu
+    probes.iter().all(|p| std::process::Command::new("git").arg("-C").arg(vault).args(["check-ignore", "-q", "--no-index", p])
+        .status().is_ok_and(|s| s.success()))
+}
+
 /// repo lokal dan commit awal; tidak ada commit otomatis atau push sesudahnya
 fn git(vault: &Path) {
     if vault.join(".git").exists() {
         return println!("git: already a repository, left as is");
     }
     let run = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(vault).args(args).status().is_ok_and(|s| s.success());
-    if run(&["init", "-q"]) && run(&["add", "-A"]) && run(&["commit", "-qm", "New Second Brain vault"]) {
+    if !run(&["init", "-q"]) || !protect(vault) {
+        return println!("git: nothing committed, because private files are not safely ignored. Check .gitignore.");
+    }
+    if run(&["add", "-A"]) && run(&["commit", "-qm", "New Second Brain vault"]) {
         println!("git: local history started. Keep it private: the vault holds personal data.");
     } else {
         println!("git: could not finish (is git installed, with user.name and user.email set?)");

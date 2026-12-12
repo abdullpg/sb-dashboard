@@ -1,6 +1,6 @@
 //! Brankas: backup vault yang konsisten (opsional terenkripsi) dan kunci folder privat.
 //! Format enkripsi age, jadi hasilnya juga bisa dibuka dengan program `age` biasa.
-use crate::{config::{e, Config, R}, store::owner_only};
+use crate::{config::{e, Config, R}, store::{create_private, owner_only}};
 use age::secrecy::SecretString;
 use jiff::{Timestamp, Zoned};
 use rusqlite::Connection;
@@ -38,6 +38,14 @@ fn files(dir: &Path, out: &mut Vec<PathBuf>, links: &mut Vec<PathBuf>, skip: &dy
     Ok(())
 }
 
+/// hapus file sementara apa pun jalan keluarnya
+struct Temp(PathBuf);
+impl Drop for Temp {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
 fn append(tar: &mut tar::Builder<Vec<u8>>, name: &Path, data: &[u8]) -> R<()> {
     let mut header = tar::Header::new_gnu();
     header.set_size(data.len() as u64);
@@ -51,8 +59,8 @@ fn write_private(path: &Path, data: &[u8]) -> R<()> {
     let mut part = path.as_os_str().to_owned();
     part.push(".part");
     let part = PathBuf::from(part);
-    let mut f = fs::File::create(&part).map_err(e)?;
-    owner_only(&part, 0o600);
+    let _ = fs::remove_file(&part);
+    let mut f = create_private(&part).map_err(e)?;
     f.write_all(data).and_then(|_| f.sync_all()).map_err(e)?;
     fs::rename(&part, path).map_err(e)
 }
@@ -99,10 +107,10 @@ impl Config {
         }
         let skip = |p: &Path| {
             let name = p.file_name().unwrap_or_default().to_string_lossy();
-            name == ".git" || name == ".lock" || name == ".key" || name.starts_with("sb-dashboard")
+            name == ".git" || name == ".lock" || name == ".key" || name == ".once" || name == ".ping" || name.starts_with(".snapshot-") || name.starts_with("sb-dashboard")
                 || name.ends_with(".part") || name.contains(".db") && dbs.iter().any(|d| p.parent() == d.parent()
                     && name.starts_with(&*d.file_name().unwrap_or_default().to_string_lossy()))
-                || pass.is_none() && private.iter().any(|x| p == x)
+                || pass.is_none() && p.strip_prefix(&self.root).is_ok_and(|r| self.is_private(r))
         };
         let (mut list, mut links) = (Vec::new(), Vec::new());
         files(&self.root, &mut list, &mut links, &skip)?;
@@ -113,12 +121,12 @@ impl Config {
         let mut count = list.len();
         // database disalin lewat VACUUM INTO: utuh walau sedang dipakai (menyalin file WAL tidak aman)
         for db in dbs.iter().filter(|d| d.exists()) {
-            let snap = dest.join(format!(".snapshot-{}.db", std::process::id()));
-            let _ = fs::remove_file(&snap);
-            let copy = Connection::open(db).and_then(|c| c.execute("VACUUM INTO ?1", [snap.to_string_lossy()]));
-            let data = copy.map_err(e).and_then(|_| fs::read(&snap).map_err(e));
-            let _ = fs::remove_file(&snap);
-            append(&mut tar, db.strip_prefix(&self.root).map_err(e)?, &data?)?;
+            // di dalam vault, 0600; VACUUM INTO menerima file kosong
+            let snap = Temp(db.with_file_name(format!(".snapshot-{}.db", std::process::id())));
+            let _ = fs::remove_file(&snap.0);
+            create_private(&snap.0).map_err(e)?;
+            Connection::open(db).and_then(|c| c.execute("VACUUM INTO ?1", [snap.0.to_string_lossy()])).map_err(e)?;
+            append(&mut tar, db.strip_prefix(&self.root).map_err(e)?, &fs::read(&snap.0).map_err(e)?)?;
             count += 1;
         }
         let plain = tar.into_inner().map_err(e)?;

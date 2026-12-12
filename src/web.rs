@@ -1,8 +1,8 @@
 //! Server HTTP lokal.
 use crate::{config::{load, Config, R}, die};
 use serde_json::{json, Value};
-use crate::{config::e, store::owner_only};
-use std::{fs, io::Read};
+use crate::{config::e, store::{create_private, owner_only}};
+use std::{fs, io::{Read, Write}, path::Path};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 pub(crate) const FONTS: &[(&str, &[u8])] = &[
@@ -115,9 +115,16 @@ pub(crate) fn serve(c: &Config, server: Server) {
         }
         let current = fresh.as_ref().unwrap_or(c);
         // link berisi kunci: simpan sebagai cookie lalu bersihkan alamatnya
-        if let Some(given) = req.url().strip_prefix("/?key=") {
-            if access_key(current).is_ok_and(|k| k == given) {
-                let cookie = format!("sbk{}={given}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000", current.port);
+        if req.method() == &Method::Get && req.url() == "/api/ping" {
+            let nonce = fs::read_to_string(current.root.join("80_System/.ping")).unwrap_or_default();
+            let _ = req.respond(secure(Response::from_string(nonce), "text/plain", "no-store"));
+            continue;
+        }
+        let login = req.url().strip_prefix("/?key=").map(|k| access_key(current).is_ok_and(|x| x == k))
+            .or_else(|| req.url().strip_prefix("/?once=").map(|t| ticket_ok(current, t)));
+        if let Some(ok) = login {
+            if let (true, Ok(key)) = (ok, access_key(current)) {
+                let cookie = format!("sbk{}={key}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000", current.port);
                 let redirect = Response::from_string("").with_status_code(303)
                     .with_header(Header::from_bytes("Set-Cookie", cookie).expect("header"))
                     .with_header(Header::from_bytes("Location", "/").expect("header"));
@@ -137,19 +144,64 @@ fn secure<R: Read>(response: Response<R>, kind: &str, cache: &str) -> Response<R
     })
 }
 
+fn random() -> R<String> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).map_err(e)?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn put_private(path: &Path, data: &str) -> R<()> {
+    let _ = fs::remove_file(path);
+    create_private(path).and_then(|mut f| f.write_all(data.as_bytes())).map_err(e)
+}
+
 /// kunci akses acak; hanya pemilik yang bisa membaca filenya
 pub(crate) fn access_key(c: &Config) -> R<String> {
     let path = c.root.join("80_System/.key");
-    if let Ok(k) = fs::read_to_string(&path) {
-        if k.trim().len() == 32 { return Ok(k.trim().to_string()); }
+    let read = || fs::read_to_string(&path).ok().map(|k| k.trim().to_string()).filter(|k| k.len() == 32);
+    if let Some(key) = read() {
+        owner_only(&path, 0o600);
+        return Ok(key);
     }
-    let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes).map_err(e)?;
-    let key: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    let key = random()?;
     fs::create_dir_all(path.parent().ok_or("path")?).map_err(e)?;
-    fs::write(&path, &key).map_err(e)?;
-    owner_only(&path, 0o600);
-    Ok(key)
+    let _ = fs::remove_file(&path); // isi rusak
+    match create_private(&path) {
+        Ok(mut f) => f.write_all(key.as_bytes()).map(|_| key).map_err(e),
+        Err(err) => read().ok_or_else(|| e(err)), // proses lain mendahului
+    }
+}
+
+/// tiket login sekali pakai (60 detik): yang tampil di daftar proses bukan kunci tetap
+fn ticket_ok(c: &Config, given: &str) -> bool {
+    let path = c.root.join("80_System/.once");
+    let fresh = fs::metadata(&path).and_then(|m| m.modified()).ok()
+        .is_some_and(|t| t.elapsed().map_or(true, |d| d.as_secs() < 60));
+    if !fresh || !fs::read_to_string(&path).is_ok_and(|t| t == given && !t.is_empty()) { return false; }
+    fs::remove_file(&path).is_ok()
+}
+
+/// URL untuk dibuka di browser. None bila yang menjawab di port itu bukan server vault ini
+/// (mis. program user lain): server asli bisa membaca nonce dari file milik kita, peniru tidak.
+pub(crate) fn login_url(c: &Config) -> R<Option<String>> {
+    let ping = c.root.join("80_System/.ping");
+    let nonce = random()?;
+    put_private(&ping, &nonce)?;
+    let answer = (|| -> std::io::Result<String> {
+        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], c.port));
+        let wait = std::time::Duration::from_secs(3);
+        let mut s = std::net::TcpStream::connect_timeout(&addr, wait)?;
+        s.set_read_timeout(Some(wait))?;
+        write!(s, "GET /api/ping HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n", c.port)?;
+        let mut out = String::new();
+        s.take(4096).read_to_string(&mut out)?;
+        Ok(out)
+    })();
+    let _ = fs::remove_file(&ping);
+    if !answer.is_ok_and(|a| a.ends_with(&format!("\r\n\r\n{nonce}"))) { return Ok(None); }
+    let ticket = random()?;
+    put_private(&c.root.join("80_System/.once"), &ticket)?;
+    Ok(Some(format!("http://127.0.0.1:{}/?once={ticket}", c.port)))
 }
 
 pub(crate) fn link(c: &Config) -> R<String> {

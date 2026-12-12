@@ -16,6 +16,10 @@ First public release.
 
 ### Security
 - Listens on `127.0.0.1` only, access key required, strict Content Security Policy.
+- The tray opens the browser with a single-use ticket, and only after the server on the port proves it belongs to this vault.
+- Key, backup and database snapshot files are created owner-only; snapshots never leave the vault unencrypted.
+- `init --git` verifies that private files are ignored before committing.
+- Private folders are matched case-insensitively.
 
 ### Known limits
 - Windows and macOS builds pass the automated tests but have had little hands-on use.

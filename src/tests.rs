@@ -262,6 +262,7 @@ fn writes_are_safe() {
         let gc = crate::init::protect(&repo).unwrap();
         assert!(git(&["add", "-A"]) && crate::init::staged_safe(&repo, &gc));
         fs::write(repo.join(".gitignore"), "!99_Private/\n!99_Private/**\n").unwrap();
+        assert!(!crate::init::staged_safe(&repo, &gc), "harus terdeteksi sebelum add");
         assert!(git(&["add", "-A"]));
         assert!(!crate::init::staged_safe(&repo, &gc), "negasi di .gitignore harus terdeteksi");
     }

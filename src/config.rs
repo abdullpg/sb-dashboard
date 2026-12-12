@@ -175,6 +175,9 @@ pub(crate) fn load(path: &Path) -> R<Config> {
         return Err(format!("config path points into a private folder: {p}"));
     }
     (c.private, c.exclude) = (private, exclude);
+    for p in [&mut c.history, &mut c.ledger] {
+        *p = Path::new(p).components().filter_map(|x| match x { Component::Normal(n) => n.to_str(), _ => None }).collect::<Vec<_>>().join("/");
+    }
     c.file = path.to_path_buf();
     Ok(c)
 }

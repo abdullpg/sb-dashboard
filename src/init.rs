@@ -24,6 +24,10 @@ fn default_dir() -> String {
 /// None = config tak terbaca atau exclude gagal ditulis: jangan commit apa pun.
 pub(crate) fn protect(vault: &Path) -> Option<Config> {
     let c = load(&vault.join("80_System/dashboard.toml")).ok()?;
+    // aturan dan pemeriksaan memakai path relatif ke repo, jadi root config harus folder itu juga
+    if c.root.canonicalize().ok()? != vault.canonicalize().ok()? {
+        return None;
+    }
     let mut rules = vec!["80_System/.key".to_string(), "80_System/.once".into(), "80_System/.ping".into(),
         "*.db".into(), "*.db-*".into(), ".snapshot-*".into(), format!("/{}*", c.history), format!("/{}*", c.ledger)];
     for p in &c.private {
@@ -39,7 +43,9 @@ pub(crate) fn protect(vault: &Path) -> Option<Config> {
 /// periksa apa yang benar-benar ter-stage, bukan hanya aturannya: "!" di .gitignore,
 /// beda huruf besar/kecil, atau nama berkarakter khusus bisa meloloskan file
 pub(crate) fn staged_safe(vault: &Path, c: &Config) -> bool {
-    let Ok(out) = std::process::Command::new("git").arg("-C").arg(vault).args(["ls-files", "-z"]).output() else { return false };
+    // yang sudah ter-stage dan yang akan ikut `add -A`, supaya bisa dicek sebelum objek ditulis
+    let list = ["ls-files", "-z", "--cached", "--others", "--exclude-standard"];
+    let Ok(out) = std::process::Command::new("git").arg("-C").arg(vault).args(list).output() else { return false };
     out.status.success() && out.stdout.split(|b| *b == 0).all(|raw| {
         let path = String::from_utf8_lossy(raw).to_lowercase();
         let secret = ["80_system/.key", "80_system/.once", "80_system/.ping"].contains(&path.as_str())
@@ -59,6 +65,9 @@ fn git(vault: &Path) {
     let Some(c) = run(&["init", "-q"]).then(|| protect(vault)).flatten() else {
         return println!("git: nothing committed (git missing, or dashboard.toml cannot be read).");
     };
+    if !staged_safe(vault, &c) {
+        return println!("git: nothing committed, because private files would be included. Check .gitignore.");
+    }
     if !run(&["add", "-A"]) {
         return println!("git: could not add files, nothing committed.");
     }

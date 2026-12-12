@@ -1,6 +1,6 @@
 [package]
 name = "sb-dashboard"
-version = "0.1.0"
+version = "0.1.1"
 description = "Local Second Brain: Markdown vault, web dashboard, tray and CLI"
 license = "AGPL-3.0-only"
 repository = "https://github.com/abdullpg/sb-dashboard"

@@ -61,7 +61,7 @@ Encryption uses the [age](https://age-encryption.org) format. **A forgotten pass
 - No outside security audit has been done. See [SECURITY.md](SECURITY.md).
 
 ## Status
-Young project, one user so far. Windows and macOS builds pass the automated test but have had little hands-on use. There is no phone app and no sync. Bug reports are welcome in [Issues](https://github.com/abdullpg/sb-dashboard/issues).
+Young project, not yet widely tested. Windows and macOS builds pass the automated test but have had little hands-on use. There is no phone app and no sync. Bug reports are welcome in [Issues](https://github.com/abdullpg/sb-dashboard/issues).
 
 Search was measured on Linux with 12 threads at about 30 to 60 ms over 20,000 notes.
 

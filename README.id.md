@@ -59,7 +59,7 @@ Enkripsi memakai format [age](https://age-encryption.org). **Sandi yang lupa tid
 - Belum ada audit keamanan dari luar. Lihat [SECURITY.md](SECURITY.md).
 
 ## Status
-Proyek muda, baru satu pengguna. Versi Windows dan macOS lulus uji otomatis tetapi jarang dipakai langsung. Belum ada aplikasi ponsel dan sinkron. Laporan bug dipersilakan di [Issues](https://github.com/abdullpg/sb-dashboard/issues).
+Proyek muda, belum banyak diuji orang. Versi Windows dan macOS lulus uji otomatis tetapi jarang dipakai langsung. Belum ada aplikasi ponsel dan sinkron. Laporan bug dipersilakan di [Issues](https://github.com/abdullpg/sb-dashboard/issues).
 
 Pencarian diukur di Linux 12 thread, sekitar 30 sampai 60 ms pada 20.000 note.
 

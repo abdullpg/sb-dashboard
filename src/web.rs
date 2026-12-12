@@ -116,7 +116,8 @@ pub(crate) fn serve(c: &Config, server: Server) {
         let current = fresh.as_ref().unwrap_or(c);
         // link berisi kunci: simpan sebagai cookie lalu bersihkan alamatnya
         if req.method() == &Method::Get && req.url() == "/api/ping" {
-            let nonce = fs::read_to_string(current.root.join("80_System/.ping")).unwrap_or_default();
+            let nonce = fs::read_to_string(current.root.join("80_System/.ping")).ok()
+                .and_then(|s| s.strip_prefix(&format!("{}:", current.port)).map(str::to_string)).unwrap_or_default();
             let _ = req.respond(secure(Response::from_string(nonce), "text/plain", "no-store"));
             continue;
         }
@@ -177,7 +178,7 @@ fn ticket_ok(c: &Config, given: &str) -> bool {
     let path = c.root.join("80_System/.once");
     let fresh = fs::metadata(&path).and_then(|m| m.modified()).ok()
         .is_some_and(|t| t.elapsed().map_or(true, |d| d.as_secs() < 60));
-    if !fresh || !fs::read_to_string(&path).is_ok_and(|t| t == given && !t.is_empty()) { return false; }
+    if !fresh || !fs::read_to_string(&path).is_ok_and(|t| t.split_once(':') == Some((&c.port.to_string(), given)) && !given.is_empty()) { return false; }
     fs::remove_file(&path).is_ok()
 }
 
@@ -186,7 +187,7 @@ fn ticket_ok(c: &Config, given: &str) -> bool {
 pub(crate) fn login_url(c: &Config) -> R<Option<String>> {
     let ping = c.root.join("80_System/.ping");
     let nonce = random()?;
-    put_private(&ping, &nonce)?;
+    put_private(&ping, &format!("{}:{nonce}", c.port))?;
     let answer = (|| -> std::io::Result<String> {
         let addr = std::net::SocketAddr::from(([127, 0, 0, 1], c.port));
         let wait = std::time::Duration::from_secs(3);
@@ -200,7 +201,7 @@ pub(crate) fn login_url(c: &Config) -> R<Option<String>> {
     let _ = fs::remove_file(&ping);
     if !answer.is_ok_and(|a| a.ends_with(&format!("\r\n\r\n{nonce}"))) { return Ok(None); }
     let ticket = random()?;
-    put_private(&c.root.join("80_System/.once"), &ticket)?;
+    put_private(&c.root.join("80_System/.once"), &format!("{}:{ticket}", c.port))?;
     Ok(Some(format!("http://127.0.0.1:{}/?once={ticket}", c.port)))
 }
 

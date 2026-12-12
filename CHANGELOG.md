@@ -20,6 +20,7 @@ First public release.
 - Key, backup and database snapshot files are created owner-only; snapshots never leave the vault unencrypted.
 - `init --git` verifies that private files are ignored before committing.
 - Private folders are matched case-insensitively.
+- Known limit: the single-use login ticket is visible in the process list (see SECURITY.md).
 
 ### Known limits
 - Windows and macOS builds pass the automated tests but have had little hands-on use.

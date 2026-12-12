@@ -1,4 +1,5 @@
 //! `init <folder>`: buat vault baru dari template yang tertanam. Tidak menimpa file yang ada.
+use crate::config::{load, Config};
 use crate::{config::{e, R}, template::{self, Tools}};
 use std::{env, fs, io::{self, IsTerminal, Write}, path::{Path, PathBuf}};
 
@@ -19,25 +20,34 @@ fn default_dir() -> String {
     home.join("SecondBrain").display().to_string()
 }
 
-/// tulis pengecualian ke .git/info/exclude (.gitignore milik pemilik tidak disentuh), lalu buktikan berlaku
-pub(crate) fn protect(vault: &Path) -> bool {
-    let private = crate::config::load(&vault.join("80_System/dashboard.toml"))
-        .map_or_else(|_| crate::config::private(), |c| c.private);
+/// tulis pengecualian ke .git/info/exclude (.gitignore milik pemilik tidak disentuh).
+/// None = config tak terbaca atau exclude gagal ditulis: jangan commit apa pun.
+pub(crate) fn protect(vault: &Path) -> Option<Config> {
+    let c = load(&vault.join("80_System/dashboard.toml")).ok()?;
     let mut rules = vec!["80_System/.key".to_string(), "80_System/.once".into(), "80_System/.ping".into(),
-        "*.db".into(), "*.db-*".into(), ".snapshot-*".into()];
-    let mut probes = vec!["80_System/.key".to_string(), "80_System/history.db".into(), "60_Money/money.db".into()];
-    for p in &private {
+        "*.db".into(), "*.db-*".into(), ".snapshot-*".into(), format!("/{}*", c.history), format!("/{}*", c.ledger)];
+    for p in &c.private {
         rules.extend([format!("/{p}/"), format!("/{p}.age*")]);
-        probes.extend([format!("{p}/x.md"), format!("{p}.age")]);
     }
     let file = vault.join(".git/info/exclude");
     let old = std::fs::read_to_string(&file).unwrap_or_default();
-    if std::fs::create_dir_all(vault.join(".git/info")).and_then(|_| std::fs::write(&file, format!("{old}\n{}\n", rules.join("\n")))).is_err() {
-        return false;
-    }
-    // aturan "!..." di .gitignore bisa mengalahkan exclude, jadi diuji satu per satu
-    probes.iter().all(|p| std::process::Command::new("git").arg("-C").arg(vault).args(["check-ignore", "-q", "--no-index", p])
-        .status().is_ok_and(|s| s.success()))
+    std::fs::create_dir_all(vault.join(".git/info")).ok()?;
+    std::fs::write(&file, format!("{old}\n{}\n", rules.join("\n"))).ok()?;
+    Some(c)
+}
+
+/// periksa apa yang benar-benar ter-stage, bukan hanya aturannya: "!" di .gitignore,
+/// beda huruf besar/kecil, atau nama berkarakter khusus bisa meloloskan file
+pub(crate) fn staged_safe(vault: &Path, c: &Config) -> bool {
+    let Ok(out) = std::process::Command::new("git").arg("-C").arg(vault).args(["ls-files", "-z"]).output() else { return false };
+    out.status.success() && out.stdout.split(|b| *b == 0).all(|raw| {
+        let path = String::from_utf8_lossy(raw).to_lowercase();
+        let secret = ["80_system/.key", "80_system/.once", "80_system/.ping"].contains(&path.as_str())
+            || path.ends_with(".db") || path.contains(".db-")
+            || [&c.history, &c.ledger].iter().any(|d| path.starts_with(&d.to_lowercase()))
+            || c.private.iter().any(|p| path.starts_with(&format!("{}.age", p.to_lowercase())));
+        !secret && !c.is_private(Path::new(&path))
+    })
 }
 
 /// repo lokal dan commit awal; tidak ada commit otomatis atau push sesudahnya
@@ -46,10 +56,17 @@ fn git(vault: &Path) {
         return println!("git: already a repository, left as is");
     }
     let run = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(vault).args(args).status().is_ok_and(|s| s.success());
-    if !run(&["init", "-q"]) || !protect(vault) {
-        return println!("git: nothing committed, because private files are not safely ignored. Check .gitignore.");
+    let Some(c) = run(&["init", "-q"]).then(|| protect(vault)).flatten() else {
+        return println!("git: nothing committed (git missing, or dashboard.toml cannot be read).");
+    };
+    if !run(&["add", "-A"]) {
+        return println!("git: could not add files, nothing committed.");
     }
-    if run(&["add", "-A"]) && run(&["commit", "-qm", "New Second Brain vault"]) {
+    if !staged_safe(vault, &c) {
+        run(&["rm", "-r", "-q", "--cached", "."]);
+        return println!("git: nothing committed, because private files would be included. Check .gitignore.");
+    }
+    if run(&["commit", "-qm", "New Second Brain vault"]) {
         println!("git: local history started. Keep it private: the vault holds personal data.");
     } else {
         println!("git: could not finish (is git installed, with user.name and user.email set?)");

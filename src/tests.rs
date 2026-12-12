@@ -252,9 +252,18 @@ fn writes_are_safe() {
     let repo = std::env::temp_dir().join(format!("sbd-git-{}", std::process::id()));
     fs::create_dir_all(&repo).unwrap();
     if std::process::Command::new("git").arg("-C").arg(&repo).args(["init", "-q"]).status().is_ok_and(|x| x.success()) {
-        assert!(crate::init::protect(&repo));
+        let git = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(&repo).args(args).status().is_ok_and(|x| x.success());
+        assert!(crate::init::protect(&repo).is_none(), "tanpa config harus menolak");
+        fs::create_dir_all(repo.join("80_System")).unwrap();
+        fs::create_dir_all(repo.join("99_Private")).unwrap();
+        fs::write(repo.join("99_Private/r.md"), "x").unwrap();
+        fs::write(repo.join("80_System/.key"), "x").unwrap();
+        fs::write(repo.join("80_System/dashboard.toml"), base).unwrap();
+        let gc = crate::init::protect(&repo).unwrap();
+        assert!(git(&["add", "-A"]) && crate::init::staged_safe(&repo, &gc));
         fs::write(repo.join(".gitignore"), "!99_Private/\n!99_Private/**\n").unwrap();
-        assert!(!crate::init::protect(&repo), "negasi di .gitignore harus terdeteksi");
+        assert!(git(&["add", "-A"]));
+        assert!(!crate::init::staged_safe(&repo, &gc), "negasi di .gitignore harus terdeteksi");
     }
     fs::remove_dir_all(repo).unwrap();
     // file tak terbaca (bukan UTF-8) tidak boleh ditimpa
